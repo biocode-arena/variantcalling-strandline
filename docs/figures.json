@@ -1,0 +1,27 @@
+{
+  "flow_has_accent_key": true,
+  "flow_stage_count": 13,
+  "flow_stage_titles": [
+    "Load and filter read windows",
+    "Rescue clipped reads",
+    "Tag homopolymer reads",
+    "Calibrate run-length errors",
+    "Call run-length genotypes",
+    "Call SNP genotypes",
+    "Seed local variant regions",
+    "Build local haplotypes",
+    "Realign reads to haplotypes",
+    "Select haplotype pairs",
+    "Decompose and merge calls",
+    "Call remaining indel sites",
+    "Trim, sort and write calls"
+  ],
+  "tool": "Strandline",
+  "category": "variantcalling",
+  "ontology_task": "variantcalling",
+  "feed_date": "2026-11-11",
+  "ontology_row_count": 32,
+  "tool_method_count": 16,
+  "ontology_outside_count": 3,
+  "ontology_alt": "Strandline ranks 8 of 16 in variantcalling (Combined 82.3, SOTA baseline 81.4). It uses 16 ontology methods; 3 are outside the reference library (3 published in field)."
+}

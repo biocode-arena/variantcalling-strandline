@@ -1,0 +1,932 @@
+{
+  "schema_version": "toolrepo-flow/1",
+  "tool": "Strandline",
+  "category": "variantcalling",
+  "source": {
+    "files": [
+      "build.sh",
+      "caller.cpp",
+      "driver.py",
+      "run.sh"
+    ]
+  },
+  "author": {
+    "model": "gpt-6-astra",
+    "date": "2026-11-12"
+  },
+  "inputs": [
+    {
+      "id": "alignments",
+      "label": "Aligned reads",
+      "format": "BAM + BAI",
+      "read": true
+    },
+    {
+      "id": "reference",
+      "label": "Reference",
+      "format": "FASTA",
+      "read": true
+    }
+  ],
+  "stages": [
+    {
+      "id": "read",
+      "title": "Load and filter read windows",
+      "detail": "Fetch chr20 in 500 kb windows ±1,500 bp; require MAPQ ≥3 and base Q ≥8 (ONT) or ≥13; tally alleles.",
+      "methods": [
+        "read_and_base_quality/read_selection/alignment_quality_filters"
+      ],
+      "condition": null,
+      "drops": "flag or MAPQ failures",
+      "reads": [
+        "alignments",
+        "reference"
+      ],
+      "evidence": [
+        {
+          "file": "run.sh",
+          "lines": [
+            8,
+            8
+          ],
+          "snippet": "exec python3 \"$CALLER_DIR/driver.py\" \"$@\""
+        },
+        {
+          "file": "driver.py",
+          "lines": [
+            225,
+            235
+          ],
+          "snippet": "names, platform, sample = read_header(BAM)"
+        },
+        {
+          "file": "driver.py",
+          "lines": [
+            230,
+            231
+          ],
+          "snippet": "PLATFORM = {'PACBIO': 1, 'ONT': 2}.get(platform, 0)"
+        },
+        {
+          "file": "driver.py",
+          "lines": [
+            231,
+            235
+          ],
+          "snippet": "REF = read_reference(fasta)"
+        },
+        {
+          "file": "driver.py",
+          "lines": [
+            232,
+            235
+          ],
+          "snippet": "BINS, LINEAR = read_index(index, RID)"
+        },
+        {
+          "file": "driver.py",
+          "lines": [
+            236,
+            238
+          ],
+          "snippet": "tasks = [(p, min(p + step, len(REF))) for p in range(0, len(REF), step)]"
+        },
+        {
+          "file": "caller.cpp",
+          "lines": [
+            94,
+            100
+          ],
+          "snippet": "lo=max(0,start-1500);hi=min(nref,end+1500);"
+        },
+        {
+          "file": "caller.cpp",
+          "lines": [
+            134,
+            139
+          ],
+          "snippet": "if(pos<0 || pos>=hi || ns<1 || (flag&(4|256|512|1024)))return;"
+        },
+        {
+          "file": "caller.cpp",
+          "lines": [
+            137,
+            139
+          ],
+          "snippet": "if(mq<3 || ((flag&2048) && mq<15))return;"
+        },
+        {
+          "file": "caller.cpp",
+          "lines": [
+            117,
+            130
+          ],
+          "snippet": "if(bc>=4||bq<(platform==2?8:13))continue;"
+        },
+        {
+          "file": "caller.cpp",
+          "lines": [
+            190,
+            199
+          ],
+          "snippet": "if(rp>0 && len<=200 && qp>=3 && qp+len+3<=ns) {"
+        }
+      ]
+    },
+    {
+      "id": "rescue",
+      "title": "Rescue clipped reads",
+      "detail": "Realign supported clips with affine gaps; update pileups.",
+      "methods": [],
+      "condition": "If short reads",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "caller.cpp",
+          "lines": [
+            1035,
+            1040
+          ],
+          "snippet": "        rescue_clips();"
+        },
+        {
+          "file": "caller.cpp",
+          "lines": [
+            302,
+            317
+          ],
+          "snippet": "if(support<2)continue;"
+        },
+        {
+          "file": "caller.cpp",
+          "lines": [
+            334,
+            344
+          ],
+          "snippet": "int k=i*(m+1)+j,io=prev[j]+38,ie=ins[j]+1;"
+        },
+        {
+          "file": "caller.cpp",
+          "lines": [
+            390,
+            395
+          ],
+          "snippet": "r.matches=move(matches);r.start=r.matches.front().r;r.end=r.matches.back().r+r.matches.back().n;"
+        }
+      ]
+    },
+    {
+      "id": "tag",
+      "title": "Tag homopolymer reads",
+      "detail": "Label 4–80 bp run reads using nearby SNPs within 10 kb.",
+      "methods": [
+        "phasing/read_based_phase_inference/local_read_haplotagging"
+      ],
+      "condition": "If ONT",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "caller.cpp",
+          "lines": [
+            97,
+            100
+          ],
+          "snippet": "if(b-a>=4&&b-a<=80&&basecode(ref[a])<4&&a>0&&ref[a-1]!=ref[a]&&b<hi) {"
+        },
+        {
+          "file": "caller.cpp",
+          "lines": [
+            1039,
+            1040
+          ],
+          "snippet": "if(platform==2)call_homopolymers(calls);"
+        },
+        {
+          "file": "caller.cpp",
+          "lines": [
+            430,
+            432
+          ],
+          "snippet": "h.obs.erase(unique(h.obs.begin(),h.obs.end(),[](const auto& a,const auto& b){return a.name==b.name;}),h.obs.end());"
+        },
+        {
+          "file": "caller.cpp",
+          "lines": [
+            435,
+            448
+          ],
+          "snippet": "if(abs(m.pos-h.start)>10000||(m.pos>=h.start-3&&m.pos<=h.end+3))continue;"
+        },
+        {
+          "file": "caller.cpp",
+          "lines": [
+            435,
+            448
+          ],
+          "snippet": "if(a>=3&&b>=3&&a+b>=int(h.obs.size())*.6&&score>bestscore){bestscore=score;bestphase=move(phases);}"
+        },
+        {
+          "file": "caller.cpp",
+          "lines": [
+            448,
+            448
+          ],
+          "snippet": "if(bestscore)for(int i=0;i<int(h.obs.size());i++)h.obs[i].phase=bestphase[i];"
+        }
+      ]
+    },
+    {
+      "id": "calibrate",
+      "title": "Calibrate run-length errors",
+      "detail": "Fit A/T and C/G run histograms; for lengths ≥8, model a difference of Poisson counts with local variance.",
+      "methods": [
+        "read_likelihood/indel_error_model/repeat_context_indel_error_model"
+      ],
+      "condition": "If ONT",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "caller.cpp",
+          "lines": [
+            458,
+            464
+          ],
+          "snippet": "if(pn[0]>=5&&pn[1]>=5)v=max(.001,"
+        },
+        {
+          "file": "caller.cpp",
+          "lines": [
+            467,
+            489
+          ],
+          "snippet": "probabilities[g][L][x]=prob;norm+=prob;"
+        },
+        {
+          "file": "caller.cpp",
+          "lines": [
+            504,
+            510
+          ],
+          "snippet": "for(int i=0;i<50;i++)for(int d=0;d<50;d++){int x=L+i-d;if(x>=0&&x<int(ps.size()))ps[x]+=ip[i]*dp[d];}"
+        },
+        {
+          "file": "caller.cpp",
+          "lines": [
+            517,
+            517
+          ],
+          "snippet": "hp_prob=probabilities;"
+        }
+      ]
+    },
+    {
+      "id": "runs",
+      "title": "Call run-length genotypes",
+      "detail": "Score diploid lengths using read labels; average both phase orientations and require QUAL/GQ ≥3.",
+      "methods": [
+        "phasing/phase_informed_calling/haplotype_tag_input"
+      ],
+      "condition": "If ONT",
+      "drops": "run calls below QUAL 3 or GQ 3",
+      "reads": [],
+      "evidence": [
+        {
+          "file": "caller.cpp",
+          "lines": [
+            519,
+            523
+          ],
+          "snippet": "if(p<start||p>=end||n<6)continue;"
+        },
+        {
+          "file": "caller.cpp",
+          "lines": [
+            538,
+            550
+          ],
+          "snippet": "double v0=log(.985*x[a]+.015*x[b]),v1=log(.015*x[a]+.985*x[b]);"
+        },
+        {
+          "file": "caller.cpp",
+          "lines": [
+            549,
+            550
+          ],
+          "snippet": "val+=peak+log(exp(forward-peak)+exp(backward-peak))-log(2.);"
+        },
+        {
+          "file": "caller.cpp",
+          "lines": [
+            562,
+            563
+          ],
+          "snippet": "if(quality<3||gq<3)continue;"
+        }
+      ]
+    },
+    {
+      "id": "snps",
+      "title": "Call SNP genotypes",
+      "detail": "Score quality-adjusted diploid SNP pairs with prior 0.001; require ≥2 alternate reads and ≥7 % support.",
+      "methods": [
+        "read_likelihood/quality_score_model/base_quality_error_model",
+        "genotype_model/bayesian_genotyping/site_genotype_posterior"
+      ],
+      "condition": null,
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "caller.cpp",
+          "lines": [
+            1042,
+            1053
+          ],
+          "snippet": "for(int b=0;b<4;b++)if(b!=rb && pi.count[b]>=2 && pi.count[b]>=pi.depth*.07)alleles.push_back(\"ACGT\"[b]);"
+        },
+        {
+          "file": "caller.cpp",
+          "lines": [
+            1052,
+            1053
+          ],
+          "snippet": "if(genotype(c,snp_obs(p,alleles),false))calls.push_back(move(c));"
+        },
+        {
+          "file": "caller.cpp",
+          "lines": [
+            246,
+            259
+          ],
+          "snippet": "if(obs[j].allele!=best.allele && abs(obs[j].q-best.q)<10)conflict=true;"
+        },
+        {
+          "file": "caller.cpp",
+          "lines": [
+            944,
+            963
+          ],
+          "snippet": "double prior=0.001;"
+        },
+        {
+          "file": "caller.cpp",
+          "lines": [
+            952,
+            965
+          ],
+          "snippet": "double e=pow(10.,-min(o.q,40)/10.);"
+        },
+        {
+          "file": "caller.cpp",
+          "lines": [
+            952,
+            965
+          ],
+          "snippet": "double me=min(.5,pow(10.,-o.mq/10.));"
+        },
+        {
+          "file": "caller.cpp",
+          "lines": [
+            952,
+            965
+          ],
+          "snippet": "v+=log((pa+pb)*.5);"
+        },
+        {
+          "file": "caller.cpp",
+          "lines": [
+            967,
+            974
+          ],
+          "snippet": "if(call.qual<(obs.size()<=12?5:10) || call.gq<(obs.size()<=12?2:3))return false;"
+        },
+        {
+          "file": "caller.cpp",
+          "lines": [
+            288,
+            300
+          ],
+          "snippet": "if(bases>=50&&errors>=4)r.noise=min(.2f,float(errors-1)/(bases+30)*.7f);"
+        },
+        {
+          "file": "caller.cpp",
+          "lines": [
+            237,
+            239
+          ],
+          "snippet": "if(r.noise>0)bq=min(bq,max(5,int(-10*log10(r.noise))));"
+        }
+      ]
+    },
+    {
+      "id": "regions",
+      "title": "Seed local variant regions",
+      "detail": "Seed indels: ≥2 reads, or 1 at low depth; ONT ≥3 reads and ≥8 % support; merge ±20 bp regions.",
+      "methods": [
+        "candidate_discovery/pileup_thresholds/allele_count_and_fraction_threshold"
+      ],
+      "condition": null,
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "caller.cpp",
+          "lines": [
+            1057,
+            1063
+          ],
+          "snippet": "return c.reads.size()>=3&&c.reads.size()>=pile[c.var.pos-lo].depth*.08;"
+        },
+        {
+          "file": "caller.cpp",
+          "lines": [
+            1057,
+            1063
+          ],
+          "snippet": "if(hp_variant(c.var))return false;"
+        },
+        {
+          "file": "caller.cpp",
+          "lines": [
+            1062,
+            1063
+          ],
+          "snippet": "if(c.reads.size()>=2)return true;"
+        },
+        {
+          "file": "caller.cpp",
+          "lines": [
+            1062,
+            1063
+          ],
+          "snippet": "return platform!=2&&!c.reads.empty()&&reads[c.reads[0]].mq>=25&&pile[c.var.pos-lo].depth<=18;"
+        },
+        {
+          "file": "caller.cpp",
+          "lines": [
+            1065,
+            1069
+          ],
+          "snippet": "int a=max(lo,c.var.pos-20),b=min(hi,right_boundary(c.var)+20);"
+        },
+        {
+          "file": "caller.cpp",
+          "lines": [
+            1065,
+            1069
+          ],
+          "snippet": "if(!regions.empty()&&a<=regions.back().b)regions.back().b=max(regions.back().b,b);"
+        },
+        {
+          "file": "caller.cpp",
+          "lines": [
+            1081,
+            1084
+          ],
+          "snippet": "if(vars.size()<2)continue;"
+        }
+      ]
+    },
+    {
+      "id": "haplotypes",
+      "title": "Build local haplotypes",
+      "detail": "Sample ≤500 reads by name hash; enumerate subsets for ≤6 variants, else use read links; keep ≤64 haplotypes.",
+      "methods": [
+        "read_and_base_quality/read_selection/coverage_downsampling"
+      ],
+      "condition": "If clusters",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "caller.cpp",
+          "lines": [
+            748,
+            756
+          ],
+          "snippet": "if(vars.empty()||vars.size()>64)return false;"
+        },
+        {
+          "file": "caller.cpp",
+          "lines": [
+            751,
+            756
+          ],
+          "snippet": "if(right-left>1000)return false;"
+        },
+        {
+          "file": "caller.cpp",
+          "lines": [
+            754,
+            756
+          ],
+          "snippet": "nth_element(ids.begin(),ids.begin()+500,ids.end(),[&](int a,int b){return reads[a].name<reads[b].name;});"
+        },
+        {
+          "file": "caller.cpp",
+          "lines": [
+            754,
+            756
+          ],
+          "snippet": "ids.resize(500);sort(ids.begin(),ids.end());"
+        },
+        {
+          "file": "caller.cpp",
+          "lines": [
+            788,
+            790
+          ],
+          "snippet": "if(nv<=6)for(int mask=1;mask<(1<<nv);mask++) {"
+        },
+        {
+          "file": "caller.cpp",
+          "lines": [
+            801,
+            809
+          ],
+          "snippet": "if(((x.alt^y.alt)&shared)||(__builtin_popcountll(shared)<2&&!(x.alt&y.alt)))continue;"
+        },
+        {
+          "file": "caller.cpp",
+          "lines": [
+            824,
+            840
+          ],
+          "snippet": "if(haps.size()>=64)continue;"
+        }
+      ]
+    },
+    {
+      "id": "align",
+      "title": "Realign reads to haplotypes",
+      "detail": "Use semiglobal affine-gap alignment, or calibrated run alignment for ONT; combine costs by read name.",
+      "methods": [
+        "local_haplotype_construction/local_realignment/realignment_to_candidate_haplotypes"
+      ],
+      "condition": "If indels",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "caller.cpp",
+          "lines": [
+            845,
+            854
+          ],
+          "snippet": "vector<double> costs;for(auto& h:haps)costs.push_back(align_cost(seq,qual,h.seq));"
+        },
+        {
+          "file": "caller.cpp",
+          "lines": [
+            625,
+            643
+          ],
+          "snippet": "if(platform==2&&!hp_prob.empty())return run_align_cost(query,quals,hap);"
+        },
+        {
+          "file": "caller.cpp",
+          "lines": [
+            630,
+            639
+          ],
+          "snippet": "cur[j]=min(prev[j-1]+mc,min(ins[j],del));"
+        },
+        {
+          "file": "caller.cpp",
+          "lines": [
+            856,
+            864
+          ],
+          "snippet": "for(int j=0;j<nh;j++)z.cost[j]+=x.cost[j];"
+        },
+        {
+          "file": "caller.cpp",
+          "lines": [
+            866,
+            870
+          ],
+          "snippet": "double me=min(.4,pow(10.,-x.mq/10.));err=max(err,me);"
+        }
+      ]
+    },
+    {
+      "id": "pairs",
+      "title": "Select haplotype pairs",
+      "detail": "Maximize diploid mixture log likelihood plus priors: 0.001 per new variant position, 0.20 per extra allele.",
+      "methods": [
+        "genotype_model/bayesian_genotyping/haplotype_genotype_posterior"
+      ],
+      "condition": "If clusters",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "caller.cpp",
+          "lines": [
+            872,
+            883
+          ],
+          "snippet": "for(int b=0;b<nh;b++)for(int a=0;a<=b;a++) {"
+        },
+        {
+          "file": "caller.cpp",
+          "lines": [
+            877,
+            879
+          ],
+          "snippet": "if(positions.insert(vars[j].pos).second)value+=log(.001);"
+        },
+        {
+          "file": "caller.cpp",
+          "lines": [
+            877,
+            879
+          ],
+          "snippet": "else value+=log(.20);"
+        },
+        {
+          "file": "caller.cpp",
+          "lines": [
+            881,
+            883
+          ],
+          "snippet": "for(auto& x:ev)value+=log(.5*(x.cost[a]+x.cost[b]));"
+        },
+        {
+          "file": "caller.cpp",
+          "lines": [
+            885,
+            885
+          ],
+          "snippet": "int best=max_element(ll.begin(),ll.end())-ll.begin(),ha=pairs[best].first,hb=pairs[best].second;"
+        }
+      ]
+    },
+    {
+      "id": "decompose",
+      "title": "Decompose and merge calls",
+      "detail": "Globally align winning haplotypes; left-shift indels ≤1,000 bp; merge same-position alleles and filter.",
+      "methods": [
+        "representation_and_merging/allele_normalisation/indel_left_alignment",
+        "representation_and_merging/allele_composition/primitive_decomposition",
+        "representation_and_merging/site_resolution/multiallelic_record_merging"
+      ],
+      "condition": "If clusters",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "caller.cpp",
+          "lines": [
+            892,
+            899
+          ],
+          "snippet": "vector<Variant> va=decompose_haplotype(haps[ha].seq,left,right),vb=decompose_haplotype(haps[hb].seq,left,right);"
+        },
+        {
+          "file": "caller.cpp",
+          "lines": [
+            699,
+            709
+          ],
+          "snippet": "int mm=prev[j-1]+(reference[i-1]==hap[j-1]?0:5);"
+        },
+        {
+          "file": "caller.cpp",
+          "lines": [
+            725,
+            735
+          ],
+          "snippet": "if(op=='X'){out.push_back({rp,string(1,ref[rp]),string(1,hap[qp])});++rp;++qp;++k;continue;}"
+        },
+        {
+          "file": "caller.cpp",
+          "lines": [
+            732,
+            734
+          ],
+          "snippet": "if(op=='I')out.push_back(normalize(rp-1,string(1,ref[rp-1]),string(1,ref[rp-1])+hap.substr(qp,len)));"
+        },
+        {
+          "file": "caller.cpp",
+          "lines": [
+            105,
+            115
+          ],
+          "snippet": "while(p>0 && r.back()==a.back() && shifts<1000) {"
+        },
+        {
+          "file": "caller.cpp",
+          "lines": [
+            901,
+            913
+          ],
+          "snippet": "c.alts.push_back(v.alt+c.ref.substr(v.ref.size()));"
+        },
+        {
+          "file": "caller.cpp",
+          "lines": [
+            937,
+            940
+          ],
+          "snippet": "if(badstrand||((platform==2||!selected_indel)&&onlysnp))ok=false;"
+        }
+      ]
+    },
+    {
+      "id": "remaining",
+      "title": "Call remaining indel sites",
+      "detail": "Genotype ≤4 leftover indels; require QUAL/GQ ≥5/2 at depth ≤12, else ≥10/3; test support and strand.",
+      "methods": [
+        "variant_filtering/confidence_threshold/posterior_quality_threshold",
+        "variant_filtering/rule_filters/annotation_threshold_filters",
+        "variant_filtering/rule_filters/strand_and_position_bias_tests"
+      ],
+      "condition": "If indels remain",
+      "drops": "weak or strand-biased calls",
+      "reads": [],
+      "evidence": [
+        {
+          "file": "caller.cpp",
+          "lines": [
+            1088,
+            1097
+          ],
+          "snippet": "if(ca.empty()||p<start||p>=end||processed.count(p))continue;"
+        },
+        {
+          "file": "caller.cpp",
+          "lines": [
+            1092,
+            1097
+          ],
+          "snippet": "if(ca.size()>4)ca.resize(4);"
+        },
+        {
+          "file": "caller.cpp",
+          "lines": [
+            1092,
+            1097
+          ],
+          "snippet": "if(genotype(c,realign_indel_obs(ca),true))calls.push_back(move(c));"
+        },
+        {
+          "file": "caller.cpp",
+          "lines": [
+            670,
+            674
+          ],
+          "snippet": "if(right-left>1400)return indel_obs(candidates);"
+        },
+        {
+          "file": "caller.cpp",
+          "lines": [
+            944,
+            963
+          ],
+          "snippet": "if(indel)e=max(e,platform==2?(rep>=8?.10:.045):(platform==1?(rep>=8?.03:.006):(rep>=8?.004:.0015)));"
+        },
+        {
+          "file": "caller.cpp",
+          "lines": [
+            974,
+            974
+          ],
+          "snippet": "if(call.qual<(obs.size()<=12?5:10) || call.gq<(obs.size()<=12?2:3))return false;"
+        },
+        {
+          "file": "caller.cpp",
+          "lines": [
+            975,
+            982
+          ],
+          "snippet": "if(n<2 || n<obs.size()*(platform==2 && indel?.16:.10))return false;"
+        },
+        {
+          "file": "caller.cpp",
+          "lines": [
+            979,
+            982
+          ],
+          "snippet": "if(pow(max(.01,1-opposite),n)<.0003)return false;"
+        }
+      ]
+    },
+    {
+      "id": "output",
+      "title": "Trim, sort and write calls",
+      "detail": "Trim alleles, check REF, sort each window and write VCF; emit a LowQual reference record if no calls survive.",
+      "methods": [],
+      "condition": null,
+      "drops": "REF-mismatched records",
+      "reads": [],
+      "evidence": [
+        {
+          "file": "caller.cpp",
+          "lines": [
+            1011,
+            1027
+          ],
+          "snippet": "if(trim){for(auto& s:alleles)s.erase(s.begin());++c.pos;}"
+        },
+        {
+          "file": "caller.cpp",
+          "lines": [
+            1029,
+            1029
+          ],
+          "snippet": "if(c.pos<start||c.pos>=end || string(ref+c.pos,alleles[0].size())!=alleles[0])return \"\";"
+        },
+        {
+          "file": "caller.cpp",
+          "lines": [
+            1099,
+            1102
+          ],
+          "snippet": "sort(lines.begin(),lines.end());"
+        },
+        {
+          "file": "driver.py",
+          "lines": [
+            251,
+            254
+          ],
+          "snippet": "for result in pool.imap(process, tasks, chunksize=1):"
+        },
+        {
+          "file": "driver.py",
+          "lines": [
+            251,
+            254
+          ],
+          "snippet": "f.write(result)"
+        },
+        {
+          "file": "driver.py",
+          "lines": [
+            255,
+            257
+          ],
+          "snippet": "f.write(f'chr20\\t{p+1}\\t.\\t{chr(REF[p])}\\t.\\t0\\tLowQual\\tDP=0\\tGT:GQ:DP:AD\\t0/0:0:0:0\\n')"
+        }
+      ]
+    }
+  ],
+  "rows": [
+    [
+      "read"
+    ],
+    [
+      "rescue",
+      "tag"
+    ],
+    [
+      "calibrate"
+    ],
+    [
+      "runs"
+    ],
+    [
+      "snps"
+    ],
+    [
+      "regions"
+    ],
+    [
+      "haplotypes"
+    ],
+    [
+      "align"
+    ],
+    [
+      "pairs"
+    ],
+    [
+      "decompose"
+    ],
+    [
+      "remaining"
+    ],
+    [
+      "output"
+    ]
+  ],
+  "loops": [
+    {
+      "first_row": 6,
+      "last_row": 9,
+      "label": "For each cluster of ≥2 variants"
+    }
+  ],
+  "bypass": [],
+  "outputs": [
+    {
+      "id": "calls",
+      "label": "Variant calls",
+      "format": "VCF 4.2; diploid GT"
+    }
+  ]
+}

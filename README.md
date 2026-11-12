@@ -22,12 +22,12 @@ Rank 8 of 16 in the variantcalling Software Ranking, feed of 2026-11-11.
 
 *Figure 1. How Strandline works. Steps of the default run in the benchmark, summarised by an LLM from the benchmarked source, each anchored to code lines. Tags name the ontology slot. ◆ step uses a method outside the reference library (figure 2).*
 
-A Python driver decodes BGZF and BAI, reads the platform from the first @RG PL field, and runs a C++ core over 500 kb chr20 intervals in parallel worker processes.
-Unmapped, secondary, duplicate and QC-failed reads and reads with mapping quality below 3 are dropped.
-Base-quality-filtered pileups propose SNVs, CIGAR indels propose indels, and clipped Illumina reads are re-aligned with a bounded affine-gap alignment to recover indels.
-Indels and nearby SNPs are genotyped jointly by affine-gap alignment of reads to candidate haplotypes, with read-supported combinations for large clusters.
-Diploid genotypes use base-quality, mapping-quality and fragment-capped likelihoods, with filters on allele support, strand imbalance and depth-dependent quality.
-For ONT, homopolymer error histograms are estimated from the reads, and heterozygous SNPs split reads into two local groups for run-length genotyping.
+- Run a C++ core from Python over 500 kb chr20 intervals in parallel worker processes
+- Propose SNVs from base-quality-filtered pileups and indels from CIGAR gaps
+- Recover indels from clipped Illumina reads with bounded affine-gap realignment
+- Genotype indels and nearby SNPs jointly by affine-gap alignment to candidate haplotypes
+- Filter diploid genotypes by allele support, strand imbalance and depth-dependent quality
+- For ONT, genotype homopolymer lengths in two local read groups split by heterozygous SNPs
 
 ## Design compared with established tools
 

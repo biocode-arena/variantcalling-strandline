@@ -179,7 +179,7 @@
     {
       "id": "tag",
       "title": "Tag homopolymer reads",
-      "detail": "Label 4–80 bp run reads using nearby SNPs within 10 kb.",
+      "detail": "Label reads spanning 4–80 bp runs using nearby SNPs within 10 kb.",
       "methods": [
         "phasing/read_based_phase_inference/local_read_haplotagging"
       ],
